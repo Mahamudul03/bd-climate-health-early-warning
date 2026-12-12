@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 from click.testing import CliRunner
 
 from bd_climate_health.clients.health_baselines import HealthBaselineSnapshot, IndicatorObservation
@@ -16,7 +17,39 @@ from bd_climate_health.risk_indices import (
     compute_waterborne_wash_hazard,
 )
 from bd_climate_health.visualization import render_early_warning_dashboard
-from tests.test_features_and_models import _synthetic_panel
+
+
+def _minimal_panel(n_days: int = 40) -> pd.DataFrame:
+    dates = pd.date_range("2026-10-01", periods=n_days, freq="D")
+    rows: list[dict[str, object]] = []
+    for station_id, name, base_q, setting in (
+        ("jamuna_bahadurabad", "Jamuna at Bahadurabad", 5000.0, "rural"),
+        ("dhaka_buriganga", "Dhaka Metro Corridor", 20.0, "urban"),
+    ):
+        for idx, dt in enumerate(dates):
+            rows.append(
+                {
+                    "date": dt,
+                    "station_id": station_id,
+                    "station_name": name,
+                    "division": "Dhaka",
+                    "river_basin": "TestBasin",
+                    "setting": setting,
+                    "latitude": 24.0,
+                    "longitude": 90.0,
+                    "river_discharge": base_q + idx * 10.0,
+                    "river_discharge_mean": base_q + idx * 10.0,
+                    "river_discharge_max": base_q + idx * 12.0,
+                    "precipitation_sum": 8.0,
+                    "temperature_2m_max": 31.0,
+                    "temperature_2m_min": 24.0,
+                    "apparent_temperature_max": 34.0,
+                    "relative_humidity_2m_mean": 78.0,
+                    "pm2_5_mean": 45.0,
+                    "is_forecast": idx >= n_days - 7,
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def _sample_snapshot() -> HealthBaselineSnapshot:
@@ -57,7 +90,7 @@ def test_risk_indices_respond_monotonically_to_hazards() -> None:
 
 
 def test_assess_station_risks_and_render_dashboard(tmp_path: Path) -> None:
-    panel = _synthetic_panel(90)
+    panel = _minimal_panel(40)
     features = build_feature_frame(panel, horizon_days=3, include_targets=True)
     advisories = assess_station_risks(features, _sample_snapshot())
     assert len(advisories) == 2
