@@ -28,6 +28,7 @@ dependencies = [
   "matplotlib>=3.8",
   "numpy>=1.26",
   "pandas>=2.2",
+  "pillow>=10.0",
   "pydantic>=2.7",
   "requests>=2.31",
   "scikit-learn>=1.5",

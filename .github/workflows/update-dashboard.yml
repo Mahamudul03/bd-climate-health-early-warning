@@ -1,0 +1,58 @@
+name: Update Live Dashboard & NASA Imagery
+
+on:
+  schedule:
+    # Free public GitHub Actions cron: refreshes models, NASA imagery & Pages hourly.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "web/**"
+      - "scripts/**"
+      - "pyproject.toml"
+      - ".github/workflows/update-dashboard.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-live-dashboard"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -e .
+
+      - name: Run live NASA + climate-health LightGBM pipeline
+        run: bd-ews monitor --years 3 --horizon 3 --folds 3 --output-dir artifacts
+
+      - name: Build static GitHub Pages dashboard
+        run: python scripts/build_dashboard_site.py --web-dir web --artifacts-dir artifacts --output-dir artifacts/site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

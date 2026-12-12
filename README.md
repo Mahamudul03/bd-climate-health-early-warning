@@ -17,9 +17,16 @@ Bangladesh experiences overlapping hydro-climatic health hazards across major ri
 |---|---|---|
 | **Open-Meteo Flood API (GloFAS v4)** | `flood-api.open-meteo.com/v1/flood` | Multi-year historical + 7-day forecast river discharge (`m^3/s`) |
 | **Open-Meteo Historical Archive & Forecast** | `archive-api.open-meteo.com`, `api.open-meteo.com` | Daily max/min temperature, apparent temp, humidity, precipitation (`Asia/Dhaka`) |
-| **Open-Meteo Air Quality (CAMS)** | `air-quality-api.open-meteo.com/v1/air-quality` | Daily aggregated `PM2.5` and `PM10` (`ug/m^3`) |
+| **Open-Meteo Air Quality (CAMS)** | `air-quality-api.open-meteo.com/v1/air-quality` | Live & daily `PM2.5` and `PM10` (`ug/m^3`) |
+| **NASA GIBS WMS (VIIRS / MODIS)** | `gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi` | Key-free daily True Color & SWIR/NIR false-color imagery (`Bands M11-I2-I1` / `7-2-1`) over Bangladesh for Python image processing |
+| **NASA EONET v3 & NASA POWER** | `eonet.gsfc.nasa.gov`, `power.larc.nasa.gov` | Open regional disaster alerts and satellite surface solar irradiance / temperature |
 | **World Bank Indicators API v2 (`BGD`)** | `api.worldbank.org/v2/country/BGD/indicator/*` | WASH mortality (`SH.STA.WASH.P5`), safe water (`SH.H2O.SMDW.ZS`), sanitation (`SH.STA.BASS.ZS`), hospital beds (`SH.MED.BEDS.ZS`), annual PM2.5 (`EN.ATM.PM25.MC.M3`), population (`SP.POP.TOTL`) |
 | **WHO Global Health Observatory (GHO) OData (`BGD`)** | `ghoapi.azureedge.net/api/*` | Urban vs. rural disaggregated WASH baselines (`WSH_WATER_SAFELY_MANAGED`, `WSH_SANITATION_BASIC`, `WSH_HYGIENE_BASIC`), `MALARIA_CONF_CASES`, `SDGPM25` |
+
+## Live Dashboard, NASA Image Processing & Multi-Account Portability
+
+- **Continuous Updates on GitHub Pages:** [`.github/workflows/update-dashboard.yml`](.github/workflows/update-dashboard.yml) runs hourly (`cron: "0 * * * *"`) on GitHub Actions to refresh LightGBM models, NASA GIBS image segmentation (`valid swath`, `cloud/haze`, `SWIR/NIR water mask`, `Excess Green vegetation`, Sobel river edges), and static site deployment; `web/app.js` also polls CORS-open Open-Meteo feeds directly in the browser every 5 minutes.
+- **Multi-Account / Fork Portability:** Zero secrets or hardcoded credentials required. See [CONTRIBUTING.md](CONTRIBUTING.md) and [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) to collaborate from another GitHub account, fork your own live observatory, or develop via GitHub Codespaces.
 
 ## Methodology & Leakage Controls
 

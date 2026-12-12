@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bangladesh Climate, Flood &amp; Public-Health Live Observatory</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <span class="badge">LIVE OPEN-SOURCE OBSERVATORY</span>
+        <h1>Bangladesh Climate, Flood &amp; Public-Health Monitor</h1>
+        <p class="subtitle">
+          Open-Meteo GloFAS/Weather/CAMS · NASA GIBS/EONET/POWER · World Bank · WHO GHO · Microsoft LightGBM
+        </p>
+      </div>
+      <div class="controls-box">
+        <div class="clock-row">
+          <span id="dhaka-clock">Dhaka: --</span>
+          <span id="refresh-countdown">Next live pull: 05:00</span>
+        </div>
+        <div class="button-row">
+          <button id="refresh-now-btn" type="button">Refresh Live Telemetry</button>
+          <select id="refresh-interval" aria-label="Auto refresh interval">
+            <option value="60">Auto: 1 min</option>
+            <option value="300" selected>Auto: 5 min</option>
+            <option value="900">Auto: 15 min</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpi-grid"></section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Real-Time Browser Telemetry (Direct API Poll)</h2>
+          <p class="panel-meta" id="live-status">Connecting to live Open-Meteo &amp; NASA EONET feeds...</p>
+        </div>
+        <div class="account-pill">
+          <label for="station-pin">Pin Corridor:</label>
+          <select id="station-pin"></select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="live-table">
+          <thead>
+            <tr>
+              <th>Corridor</th>
+              <th>Basin</th>
+              <th>Live Discharge (m³/s)</th>
+              <th>Temp Max (°C)</th>
+              <th>Rain Today (mm)</th>
+              <th>Live PM2.5 (µg/m³)</th>
+              <th>WHO Ratio</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>NASA Satellite Image Processing (Bangladesh 88.0°E–92.7°E, 20.5°N–26.7°N)</h2>
+          <p class="panel-meta" id="nasa-meta">Loading processed NASA GIBS imagery...</p>
+        </div>
+      </div>
+      <div class="image-card">
+        <img src="images/nasa_bangladesh_composite.png" alt="NASA GIBS True Color, False-Color Hydrology, and Automated Segmentation over Bangladesh" />
+      </div>
+      <div class="split-grid">
+        <div class="table-wrap">
+          <h3>~30 km Station Satellite Corridor Samples</h3>
+          <table id="sat-table">
+            <thead>
+              <tr>
+                <th>Corridor</th>
+                <th>Water Mask %</th>
+                <th>Vegetation Proxy %</th>
+                <th>Cloud / Haze %</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="eonet-card">
+          <h3>NASA EONET Regional Natural Events &amp; POWER Solar</h3>
+          <div id="power-summary" class="power-box"></div>
+          <ul id="eonet-list" class="eonet-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>7-Day Multi-Hazard Risk &amp; Microsoft LightGBM Forecast</h2>
+          <p class="panel-meta" id="model-meta">Loading server pipeline diagnostics...</p>
+        </div>
+      </div>
+      <div class="image-card">
+        <img src="images/bd_early_warning_dashboard.png" alt="7-Day Multi-Hazard Risk and Domain Breakdown across Bangladesh Corridors" />
+      </div>
+      <div class="split-grid">
+        <div class="table-wrap">
+          <h3>LightGBM vs Ridge vs Persistence (Chronological Out-of-Time Backtest)</h3>
+          <table id="benchmark-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>MAE (m³/s)</th>
+                <th>Log-RMSE</th>
+                <th>NSE</th>
+                <th>ROC-AUC</th>
+                <th>PR-AUC</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <h3>LightGBM 3-Day River Flow Forecast</h3>
+          <table id="forecast-table">
+            <thead>
+              <tr>
+                <th>Station</th>
+                <th>Observed (m³/s)</th>
+                <th>3-Day Pred (m³/s)</th>
+                <th>High-Flow Prob</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="disclaimer" id="disclaimer-text"></p>
+    </section>
+
+    <section class="panel portability-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Multi-Account &amp; Fork Workspace Controls</h2>
+          <p class="panel-meta">
+            All data sources use zero paid keys. Switch GitHub repository context to inspect or trigger updates from a second account or fork.
+          </p>
+        </div>
+      </div>
+      <div class="portability-row">
+        <label for="repo-slug-input">Active GitHub Repo (`owner/repo`):</label>
+        <input id="repo-slug-input" type="text" placeholder="owner/bd-climate-health-early-warning" />
+        <button id="save-repo-btn" type="button">Save Preference</button>
+      </div>
+      <div class="link-pills" id="repo-links"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -11,10 +11,19 @@ import pandas as pd
 
 from bd_climate_health.clients.health_baselines import HealthBaselineClient, HealthBaselineSnapshot
 from bd_climate_health.clients.http import CachedHttpClient
+from bd_climate_health.clients.nasa import (
+    FALSE_COLOR_LAYERS,
+    TRUE_COLOR_LAYERS,
+    NasaClient,
+)
 from bd_climate_health.clients.open_meteo import OpenMeteoClient
 from bd_climate_health.features import build_feature_frame
 from bd_climate_health.models import predict_horizon_with_lightgbm, run_walkforward_backtest
 from bd_climate_health.risk_indices import StationAdvisory, assess_station_risks
+from bd_climate_health.satellite_processing import (
+    SatelliteImageAnalysis,
+    analyze_and_render_satellite_imagery,
+)
 from bd_climate_health.stations import MonitoringStation, get_stations
 from bd_climate_health.visualization import render_early_warning_dashboard
 
@@ -32,6 +41,7 @@ class EarlyWarningPipeline:
         self.http = CachedHttpClient(cache_dir=cache_dir, cache_ttl_seconds=cache_ttl_seconds)
         self.open_meteo = OpenMeteoClient(self.http)
         self.health_client = HealthBaselineClient(self.http, country_iso3="BGD")
+        self.nasa_client = NasaClient(self.http)
         self.stations = stations or get_stations()
 
     def check_apis(self) -> dict[str, str]:
@@ -53,6 +63,21 @@ class EarlyWarningPipeline:
 
         who = self.health_client.fetch_who_gho_indicator("who_malaria_confirmed_cases", "MALARIA_CONF_CASES")
         checks["who_gho_odata"] = f"OK ({who[0].year}={who[0].value:.0f})" if who else "NO_DATA"
+
+        eonet = self.nasa_client.fetch_regional_eonet_events(limit=15)
+        checks["nasa_eonet_v3"] = f"OK ({len(eonet)} South Asia events)"
+
+        power = self.nasa_client.fetch_power_solar_summary(days=5)
+        checks["nasa_power"] = (
+            f"OK ({power['latest_date']} solar={power['latest_solar_kwh_m2_day']} kWh/m2/d)"
+            if power.get("latest_date")
+            else "NO_DATA"
+        )
+
+        gibs_defaults = self.nasa_client.fetch_gibs_default_dates(TRUE_COLOR_LAYERS[:1])
+        checks["nasa_gibs_wms"] = (
+            f"OK (latest={next(iter(gibs_defaults.values()))})" if gibs_defaults else "NO_DATA"
+        )
         return checks
 
     def fetch_data(
@@ -105,8 +130,9 @@ class EarlyWarningPipeline:
         n_folds: int = 3,
         output_dir: Path = Path("artifacts"),
         include_ml_benchmark: bool = True,
+        include_nasa: bool = True,
     ) -> dict[str, Any]:
-        """Execute full monitoring, LightGBM forecast, markdown brief, and PNG dashboard."""
+        """Execute full monitoring, LightGBM forecast, NASA image analysis, and outputs."""
         panel, baselines = self.fetch_data(
             history_years=history_years, forecast_days=forecast_days
         )
@@ -132,6 +158,10 @@ class EarlyWarningPipeline:
             output_dir / "bd_early_warning_dashboard.png",
         )
 
+        nasa_payload: dict[str, Any] | None = None
+        if include_nasa:
+            nasa_payload = self._collect_nasa_insights(advisories, output_dir)
+
         report_payload: dict[str, Any] = {
             "generated_at": datetime.now().isoformat(timespec="seconds"),
             "disclaimer": (
@@ -142,6 +172,7 @@ class EarlyWarningPipeline:
             "station_advisories": [adv.to_dict() for adv in advisories],
             "lightgbm_3day_forecasts": lgbm_forecasts,
             "model_benchmark": backtest_report,
+            "nasa_earth_observation": nasa_payload,
             "chart_path": str(chart_path),
         }
 
@@ -149,10 +180,53 @@ class EarlyWarningPipeline:
         md_path = output_dir / "early_warning_brief.md"
         json_path.write_text(json.dumps(report_payload, indent=2), encoding="utf-8")
         md_path.write_text(
-            _render_markdown_brief(advisories, baselines, backtest_report, lgbm_forecasts),
+            _render_markdown_brief(
+                advisories, baselines, backtest_report, lgbm_forecasts, nasa_payload
+            ),
             encoding="utf-8",
         )
         return report_payload
+
+    def _collect_nasa_insights(
+        self,
+        advisories: list[StationAdvisory],
+        output_dir: Path,
+    ) -> dict[str, Any]:
+        """Fetch live NASA GIBS imagery, EONET regional hazards, and POWER solar context."""
+        analysis_dict: dict[str, Any] | None = None
+        imagery_error: str | None = None
+        try:
+            true_color = self.nasa_client.fetch_best_bangladesh_imagery(TRUE_COLOR_LAYERS)
+            false_color = self.nasa_client.fetch_best_bangladesh_imagery(FALSE_COLOR_LAYERS)
+            analysis: SatelliteImageAnalysis = analyze_and_render_satellite_imagery(
+                true_color,
+                false_color,
+                self.stations,
+                advisories,
+                output_dir / "nasa_bangladesh_composite.png",
+            )
+            analysis_dict = analysis.to_dict()
+        except Exception as exc:
+            imagery_error = str(exc)
+
+        try:
+            eonet_events = [
+                ev.to_dict() for ev in self.nasa_client.fetch_regional_eonet_events()
+            ]
+        except Exception:
+            eonet_events = []
+
+        try:
+            power_summary = self.nasa_client.fetch_power_solar_summary()
+        except Exception:
+            power_summary = {}
+
+        return {
+            "satellite_analysis": analysis_dict,
+            "imagery_error": imagery_error,
+            "regional_eonet_events": eonet_events,
+            "power_solar_summary": power_summary,
+        }
 
 
 def _render_markdown_brief(
@@ -160,6 +234,7 @@ def _render_markdown_brief(
     baselines: HealthBaselineSnapshot,
     backtest_report: dict[str, Any] | None,
     lgbm_forecasts: list[dict[str, Any]],
+    nasa_payload: dict[str, Any] | None = None,
 ) -> str:
     lines = [
         "# Bangladesh Climate, River-Flood & Public-Health Early-Warning Brief",
@@ -237,6 +312,21 @@ def _render_markdown_brief(
                 f"| {fc['station_name']} | {fc['date']} | {fc['target_date']} | "
                 f"{fc['river_discharge']:.2f} | {fc[pred_key]:.2f} | {fc[prob_key]:.2%} |"
             )
+
+    if nasa_payload and nasa_payload.get("satellite_analysis"):
+        sat = nasa_payload["satellite_analysis"]
+        lines.extend(
+            [
+                "",
+                "## NASA Satellite Image Processing (GIBS / EONET / POWER)",
+                "",
+                f"- **True Color Pass:** `{sat['true_color_layer']}` (`{sat['true_color_date']}`)",
+                f"- **Hydrology False-Color Pass:** `{sat['false_color_layer']}` (`{sat['false_color_date']}`)",
+                f"- **Valid Swath Coverage:** `{sat['valid_coverage_pct']}%` | **Cloud/Haze Mask:** `{sat['cloud_haze_pct']}%`",
+                f"- **Inland Surface Water Footprint:** `{sat['inland_surface_water_pct']}%` | **Vegetation Vigour Proxy:** `{sat['vegetation_cover_pct']}%`",
+                f"- **South Asia / Bay of Bengal Active EONET Events:** `{len(nasa_payload.get('regional_eonet_events', []))}`",
+            ]
+        )
 
     lines.extend(
         [

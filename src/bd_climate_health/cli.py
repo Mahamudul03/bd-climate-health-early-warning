@@ -68,6 +68,7 @@ def train_cmd(
 @click.option("--output-dir", type=click.Path(path_type=Path), default=Path("artifacts"))
 @click.option("--cache-dir", type=click.Path(path_type=Path), default=Path("data/cache"))
 @click.option("--station", "station_ids", multiple=True, help="Optional subset of station_ids")
+@click.option("--with-nasa/--no-nasa", default=True, show_default=True)
 def monitor_cmd(
     years: int,
     horizon: int,
@@ -75,6 +76,7 @@ def monitor_cmd(
     output_dir: Path,
     cache_dir: Path,
     station_ids: tuple[str, ...],
+    with_nasa: bool,
 ) -> None:
     """Generate live 7-day risk advisories, LightGBM forecasts, brief, and PNG chart."""
     stations = get_stations(list(station_ids) if station_ids else None)
@@ -84,6 +86,7 @@ def monitor_cmd(
         horizon_days=horizon,
         n_folds=folds,
         output_dir=output_dir,
+        include_nasa=with_nasa,
     )
     top = report["station_advisories"][0]
     click.echo(
