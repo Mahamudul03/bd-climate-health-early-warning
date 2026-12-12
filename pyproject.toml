@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bd-climate-health-early-warning"
+version = "0.1.0"
+description = "Reproducible climate, river-flood, and public-health early-warning pipeline for Bangladesh using open-source hydrological, meteorological, and global health APIs with Microsoft LightGBM."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Mahamudul Hasan" },
+]
+keywords = [
+  "early-warning",
+  "climate-health",
+  "flood-forecasting",
+  "lightgbm",
+  "open-meteo",
+  "world-bank-api",
+  "bangladesh",
+  "statistical-modeling",
+]
+dependencies = [
+  "click>=8.1",
+  "lightgbm>=4.3",
+  "matplotlib>=3.8",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "pydantic>=2.7",
+  "requests>=2.31",
+  "scikit-learn>=1.5",
+  "scipy>=1.13",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+bd-ews = "bd_climate_health.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
