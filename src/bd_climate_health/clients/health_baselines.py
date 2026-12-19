@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from bd_climate_health.clients.http import CachedHttpClient
+from bd_climate_health.clients.http import ApiClientError, CachedHttpClient
 
 WORLD_BANK_URL_TEMPLATE = (
     "https://api.worldbank.org/v2/country/{country}/indicator/{indicator}"
@@ -158,12 +158,19 @@ class HealthBaselineClient:
         """Fetch all configured World Bank and WHO GHO baseline indicators."""
         observations: dict[str, IndicatorObservation] = {}
         for alias, code in WORLD_BANK_INDICATORS.items():
-            obs = self.fetch_world_bank_indicator(alias, code)
+            try:
+                obs = self.fetch_world_bank_indicator(alias, code)
+            except ApiClientError:
+                continue
             if obs is not None:
                 observations[f"wb_{alias}"] = obs
 
         for alias, code in WHO_GHO_INDICATORS.items():
-            for obs in self.fetch_who_gho_indicator(alias, code):
+            try:
+                indicator_observations = self.fetch_who_gho_indicator(alias, code)
+            except ApiClientError:
+                continue
+            for obs in indicator_observations:
                 key = alias if obs.dimension == "TOTAL" else f"{alias}_{obs.dimension}"
                 observations[key] = obs
 

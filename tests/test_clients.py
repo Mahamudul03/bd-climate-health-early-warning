@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from bd_climate_health.clients.health_baselines import HealthBaselineClient
-from bd_climate_health.clients.http import CachedHttpClient
+from bd_climate_health.clients.http import ApiClientError, CachedHttpClient
 from bd_climate_health.clients.open_meteo import OpenMeteoClient
 from bd_climate_health.stations import get_stations
 
@@ -107,6 +107,29 @@ def test_health_baseline_client_parses_wb_and_who_urban_rural(tmp_path: Path) ->
     assert snapshot.observations["who_safely_managed_water_pct_RUR"].value == 62.5
     assert snapshot.observations["who_safely_managed_water_pct_URB"].value == 52.0
     assert snapshot.wash_vulnerability_index("urban") != snapshot.wash_vulnerability_index("rural")
+
+
+def test_health_baseline_snapshot_skips_unavailable_indicators(tmp_path: Path) -> None:
+    def wb_handler(url: str, params: Any) -> Any:
+        if "SH.H2O.BASW.ZS" in url:
+            raise ApiClientError(f"World Bank request failed: {url}")
+        return [{"page": 1}, [{"date": "2024", "value": 55.0, "indicator": {"value": "Metric"}}]]
+
+    def who_handler(url: str, params: Any) -> Any:
+        if "MALARIA_CONF_CASES" in url:
+            raise ApiClientError(f"WHO request failed: {url}")
+        return {"value": [{"TimeDim": 2024, "Dim1": None, "NumericValue": 66.0}]}
+
+    http = FakeHttpClient(
+        {"api.worldbank.org": wb_handler, "ghoapi.azureedge.net": who_handler},
+        cache_dir=tmp_path,
+    )
+    snapshot = HealthBaselineClient(http, country_iso3="BGD").fetch_snapshot()
+
+    assert "wb_safely_managed_water_pct" in snapshot.observations
+    assert "wb_basic_water_pct" not in snapshot.observations
+    assert "who_basic_hygiene_pct" in snapshot.observations
+    assert "who_malaria_confirmed_cases" not in snapshot.observations
 
 
 def test_cached_http_client_reuses_valid_disk_cache(tmp_path: Path) -> None:
